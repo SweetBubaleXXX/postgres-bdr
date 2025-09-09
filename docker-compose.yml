@@ -1,0 +1,65 @@
+services:
+  primary:
+    build: .
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      NODE_NAME: primary
+      DB_PORT: 5432
+      DB_NAME: ${REPLICATION_DB:-postgres}
+      REPLICATION_USER: ${REPLICATION_USER:-replication}
+      REPLICATION_PASS: ${REPLICATION_PASS:?}
+      REMOTE_NODE_NAME: secondary
+      REMOTE_DB_HOST: secondary
+      REMOTE_DB_PORT: 5432
+      IS_SECONDARY_NODE: false
+    volumes:
+      - postgres-primary:/var/lib/postgresql/data
+      - ./config/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./config/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./scripts/init.sql:/init.sql:ro
+      - ./scripts/post-init.sh:/post-init.sh:ro
+      - ./scripts/setup-replication.sql:/setup-replication.sql:ro
+      - ./scripts/setup-replication.sh:/setup-replication.sh:ro
+    networks:
+      - postgres-bdr
+    command: postgres -c 'config_file=/etc/postgresql/postgresql.conf'
+    ports:
+      - ${PRIMARY_PORT:-5432}:5432
+
+  secondary:
+    build: .
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      NODE_NAME: secondary
+      DB_PORT: 5432
+      DB_NAME: ${REPLICATION_DB:-postgres}
+      REPLICATION_USER: ${REPLICATION_USER:-replication}
+      REPLICATION_PASS: ${REPLICATION_PASS:?}
+      REMOTE_NODE_NAME: primary
+      REMOTE_DB_HOST: primary
+      REMOTE_DB_PORT: 5432
+      IS_SECONDARY_NODE: true
+    volumes:
+      - postgres-secondary:/var/lib/postgresql/data
+      - ./config/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ./config/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./scripts/init.sql:/init.sql:ro
+      - ./scripts/post-init.sh:/post-init.sh:ro
+      - ./scripts/setup-replication.sql:/setup-replication.sql:ro
+      - ./scripts/setup-replication.sh:/setup-replication.sh:ro
+    networks:
+      - postgres-bdr
+    command: postgres -c 'config_file=/etc/postgresql/postgresql.conf'
+    ports:
+      - ${SECONDARY_PORT:-5433}:5432
+
+networks:
+  postgres-bdr:
+
+volumes:
+  postgres-primary:
+  postgres-secondary:
